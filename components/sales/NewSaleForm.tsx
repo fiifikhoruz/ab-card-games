@@ -212,11 +212,11 @@ export function NewSaleForm({ guessGH = false }: { guessGH?: boolean }) {
         {received > grandTotal && <p>Extra received: {formatCurrency(received-grandTotal)}</p>}
         {received < grandTotal && <p>Balance due: {formatCurrency(grandTotal-received)}</p>}
         <label className="block">Payment method<select className="input" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></label>
-        <details><summary>Customer and sale date</summary><div className="space-y-3 pt-3">
+        <section aria-label="Customer details"><h2 className="font-semibold">Customer details</h2><div className="space-y-3 pt-3">
           <label className="block">Customer name (optional)<input className="input" value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
           <label className="block">Phone (optional)<input className="input" type="tel" value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} /></label>
           <label className="block">Sale date<input className="input" type="date" required value={saleDate} onChange={e=>setSaleDate(e.target.value)} /></label>
-        </div></details>
+        </div></section>
         <button type="submit" className="btn-primary w-full" disabled={saving}>{saving ? 'Saving…' : 'Record sale'}</button>
       </form></main>
   }
