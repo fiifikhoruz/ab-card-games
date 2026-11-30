@@ -2,7 +2,7 @@
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const TABLES = new Set(['products', 'sales', 'customers', 'stock_additions'])
+const TABLES = new Set(['products', 'sales', 'customers', 'stock_additions','guess_gh_expenses'])
 
 async function proxy(request: Request, { params }: { params: { table: string } }) {
   if (!TABLES.has(params.table)) return Response.json({ message: 'Unknown resource' }, { status: 404 })

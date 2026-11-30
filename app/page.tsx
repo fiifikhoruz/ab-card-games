@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Plus, X, Loader2 } from 'lucide-react'
 import { getSupabaseClient } from '@/lib/supabase'
 import { formatCurrency, getShortName } from '@/lib/utils'
-import { getEditionInfo } from '@/lib/types'
+import { getEditionInfo, isGuessGH } from '@/lib/types'
 import type { Product, Sale } from '@/lib/types'
 import toast from 'react-hot-toast'
 
@@ -154,8 +154,8 @@ export default function DashboardPage() {
         supabase.from('products').select('*').order('sku'),
         supabase.from('sales').select('*').order('sale_date', { ascending: false }).limit(500),
       ])
-      if (prods)    setProducts(prods)
-      if (saleRows) setSales(saleRows)
+      if (prods)    setProducts(prods.filter(p => !isGuessGH(p)))
+      if (saleRows) setSales(saleRows.filter(s => prods?.some(p => p.id === s.product_id && !isGuessGH(p))))
       setLoading(false)
     }
     load()
@@ -213,7 +213,7 @@ export default function DashboardPage() {
     } else {
       toast.success(`Added ${qty} units to ${getShortName(sheetProduct.name)}`)
       const { data } = await supabase.from('products').select('*').order('sku')
-      if (data) setProducts(data)
+      if (data) setProducts(data.filter(p => !isGuessGH(p)))
       closeSheet()
     }
     setAddingSt(false)
@@ -221,7 +221,7 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <AppLayout title="Dashboard">
+      <AppLayout title="Say Something Dashboard">
         <div className="flex items-center justify-center py-24">
           <Loader2 size={24} className="animate-spin text-gold" />
         </div>
@@ -234,7 +234,7 @@ export default function DashboardPage() {
   })
 
   return (
-    <AppLayout title="Dashboard" subtitle={today_label}>
+    <AppLayout title="Say Something Dashboard" subtitle={today_label}>
       <div className="space-y-4 max-w-2xl mx-auto lg:max-w-none">
 
         {/* ── KPI — two numbers ───────────────────────── */}
