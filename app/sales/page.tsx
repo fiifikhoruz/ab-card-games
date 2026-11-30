@@ -66,7 +66,7 @@ function SaleCard({ txn }: { txn: Transaction }) {
         <p className="text-[15px] font-bold text-white leading-snug">{txn.customer_name}</p>
         <div className="text-right flex-shrink-0">
           <p className="text-[15px] font-bold text-gold">{formatCurrency(txn.total)}</p>
-          {hasBalance && (
+          {(hasBalance || txn.amount_paid > txn.total) && (
             <p className="text-[10px] text-amber-400 mt-0.5">Paid {formatCurrency(txn.amount_paid)}</p>
           )}
         </div>
@@ -131,7 +131,7 @@ function SalesContent() {
 
   if (loading) {
     return (
-      <AppLayout title="Sales">
+      <AppLayout title="All sales" subtitle="Say Something and Guess GH">
         <div className="flex items-center justify-center py-24">
           <Loader2 size={24} className="animate-spin text-gold" />
         </div>
@@ -140,19 +140,20 @@ function SalesContent() {
   }
 
   return (
-    <AppLayout title="Sales">
+    <AppLayout title="All sales" subtitle="Say Something and Guess GH">
       <div className="space-y-4 max-w-2xl mx-auto lg:max-w-none">
 
         {/* Primary action — top of page */}
-        <Link href="/sales/new" className="btn-primary w-full justify-center py-3.5 text-base">
-          <Plus size={18} strokeWidth={2.5} /> New sale
-        </Link>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Link href="/sales/new" className="btn-primary justify-center py-3"><Plus size={18}/> New Say Something sale</Link>
+          <Link href="/guess-gh/new" className="btn-primary justify-center py-3"><Plus size={18}/> New Guess GH sale</Link>
+        </div>
 
         {/* Metric strip */}
         <div className="metric-strip">
           <div className="metric-cell">
             <span className="metric-value text-gold">{formatCurrency(totalRevenue)}</span>
-            <span className="metric-label">Revenue</span>
+            <span className="metric-label">Sale value</span>
           </div>
           <div className="metric-cell">
             <span className="metric-value">{filtered.length}</span>
@@ -198,11 +199,7 @@ function SalesContent() {
             <p className="text-sm text-surface-500 mb-5">
               {search ? 'Try a different search.' : 'Record your first sale to get started.'}
             </p>
-            {!search && (
-              <Link href="/sales/new" className="btn-primary text-sm px-6">
-                <Plus size={16} /> New sale
-              </Link>
-            )}
+            
           </div>
         )}
       </div>
