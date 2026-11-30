@@ -103,7 +103,7 @@ export function NewSaleForm({ guessGH = false }: { guessGH?: boolean }) {
       return lines.length > 0 && lines.every(l => l.productId && Number.isInteger(Number(l.quantity)) && Number(l.quantity) > 0 && Number.isFinite(Number(l.unitPrice)) && Number(l.unitPrice) > 0)
     }
     if (step === 'payment') {
-      return amountPaid === '' || (Number.isFinite(Number(amountPaid)) && Number(amountPaid) >= 0 && Number(amountPaid) <= grandTotal)
+      return amountPaid === '' || (Number.isFinite(Number(amountPaid)) && Number(amountPaid) >= 0)
     }
     return true
   }
@@ -121,7 +121,7 @@ export function NewSaleForm({ guessGH = false }: { guessGH?: boolean }) {
 
   // ── Submit ────────────────────────────────────────────────
   async function handleSubmit() {
-    if (saving || lines.length === 0 || !lines.every(l => products.some(p => p.id === l.productId) && Number.isInteger(Number(l.quantity)) && Number(l.quantity) > 0 && Number.isFinite(Number(l.unitPrice)) && Number(l.unitPrice) > 0) || (amountPaid !== '' && (!Number.isFinite(Number(amountPaid)) || Number(amountPaid) < 0 || (!guessGH && Number(amountPaid) > grandTotal)))) return
+    if (saving || lines.length === 0 || !lines.every(l => products.some(p => p.id === l.productId) && Number.isInteger(Number(l.quantity)) && Number(l.quantity) > 0 && Number.isFinite(Number(l.unitPrice)) && Number(l.unitPrice) > 0) || (amountPaid !== '' && (!Number.isFinite(Number(amountPaid)) || Number(amountPaid) < 0))) return
     setSaving(true)
     try {
       let customerId: string | null = null
@@ -150,12 +150,16 @@ export function NewSaleForm({ guessGH = false }: { guessGH?: boolean }) {
 
       const txnId      = crypto.randomUUID()
       const saleDateISO = new Date(saleDate + 'T12:00:00').toISOString()
-      const rows = lines.map(line => {
+      let allocated = 0, cumulative = 0
+      const cents = Math.round((amountPaid === '' ? grandTotal : paid)*100)
+      const rows = lines.map((line,index) => {
         const product  = products.find(p => p.id === line.productId)!
         const qty      = parseInt(line.quantity, 10)
         const price    = parseFloat(line.unitPrice)
         const lineTot  = qty * price
-        const thisPaid = grandTotal > 0 ? (amountPaid === '' ? grandTotal : paid) * (lineTot / grandTotal) : lineTot
+        cumulative += lineTot
+        const target = index === lines.length-1 ? cents : Math.round(cents*cumulative/grandTotal)
+        const thisPaid=(target-allocated)/100; allocated=target
         return {
           transaction_id: txnId,
           customer_id:    customerId,
@@ -207,9 +211,8 @@ export function NewSaleForm({ guessGH = false }: { guessGH?: boolean }) {
       <h1 className="text-2xl font-bold">New Guess GH sale</h1>
       <form className="card p-5 space-y-4" onSubmit={e => { e.preventDefault(); handleSubmit() }}>
         <label className="block">Number of sets<input className="input" type="number" min="1" step="1" required value={line.quantity} onChange={e => updateLine(0,'quantity',e.target.value)} /></label>
-        <p>{formatCurrency(Number(line.unitPrice))} per set · Sale value: {formatCurrency(grandTotal)}</p>
+        <p>{formatCurrency(Number(line.unitPrice))} per set</p>
         <label className="block">Total received for all sets (GH₵)<input className="input" type="number" inputMode="decimal" min="0" step="0.01" required value={amountPaid === '' ? String(grandTotal) : amountPaid} onFocus={e => e.target.select()} onChange={e => setAmountPaid(e.target.value)} /></label>
-        {received > grandTotal && <p>Extra received: {formatCurrency(received-grandTotal)}</p>}
         {received < grandTotal && <p>Balance due: {formatCurrency(grandTotal-received)}</p>}
         <label className="block">Payment method<select className="input" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></label>
         <section aria-label="Customer details"><h2 className="font-semibold">Customer details</h2><div className="space-y-3 pt-3">

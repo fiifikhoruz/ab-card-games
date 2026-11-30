@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import AppLayout from '@/components/layout/AppLayout'
+import GameExpenses from '@/components/sales/GameExpenses'
+import {readSales} from '@/lib/readSales'
 import Link from 'next/link'
 import { Plus, X, Loader2 } from 'lucide-react'
 import { getSupabaseClient } from '@/lib/supabase'
@@ -142,6 +144,7 @@ export default function DashboardPage() {
 
   const [products, setProducts]         = useState<Product[]>([])
   const [sales, setSales]               = useState<Sale[]>([])
+  const [failed,setFailed]=useState(false)
   const [loading, setLoading]           = useState(true)
   const [sheetProduct, setSheetProduct] = useState<Product | null>(null)
   const [addQty, setAddQty]             = useState('')
@@ -152,13 +155,13 @@ export default function DashboardPage() {
     async function load() {
       const [{ data: prods }, { data: saleRows }] = await Promise.all([
         supabase.from('products').select('*').order('sku'),
-        supabase.from('sales').select('*').order('sale_date', { ascending: false }).limit(500),
+        readSales(),
       ])
       if (prods)    setProducts(prods.filter(p => !isGuessGH(p)))
       if (saleRows) setSales(saleRows.filter(s => prods?.some(p => p.id === s.product_id && !isGuessGH(p))))
       setLoading(false)
     }
-    load()
+    load().catch(()=>setFailed(true))
   }, [])
 
   // ── KPI calculations ──────────────────────────────────
@@ -170,8 +173,8 @@ export default function DashboardPage() {
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear
   })
 
-  const revenueAllTime = sales.reduce((sum, s) => sum + s.unit_price * s.quantity, 0)
-  const revenueMonth   = salesMonth.reduce((sum, s) => sum + s.unit_price * s.quantity, 0)
+  const revenueAllTime = sales.reduce((sum, s) => sum + Number(s.amount_paid), 0)
+  const revenueMonth   = salesMonth.reduce((sum, s) => sum + Number(s.amount_paid), 0)
 
   // Earliest recorded sale — tells the owner when tracking began
   const firstSaleDate = sales.length > 0
@@ -219,6 +222,7 @@ export default function DashboardPage() {
     setAddingSt(false)
   }
 
+  if(failed)return <main className="p-6">Could not load sales. <button onClick={()=>location.reload()}>Retry</button></main>
   if (loading) {
     return (
       <AppLayout title="Say Something Dashboard">
@@ -255,6 +259,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        <GameExpenses game="Say Something" all={revenueAllTime} monthly={revenueMonth} />
         {/* ── Low stock alert ─────────────────────────── */}
         {(lowStock.length > 0 || outStock.length > 0) ? (
           <div className="bg-amber-500/8 border border-amber-500/20 rounded-2xl p-4">

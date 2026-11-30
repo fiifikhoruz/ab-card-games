@@ -2,7 +2,10 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import AppLayout from '@/components/layout/AppLayout'
+import GameExpenses from '@/components/sales/GameExpenses'
+import {isGuessGH} from '@/lib/types'
 import EditionBadge from '@/components/EditionBadge'
+import {readSales} from '@/lib/readSales'
 import Link from 'next/link'
 import { Plus, Search, ShoppingCart, Loader2 } from 'lucide-react'
 import { getSupabaseClient } from '@/lib/supabase'
@@ -65,10 +68,8 @@ function SaleCard({ txn }: { txn: Transaction }) {
       <div className="flex items-start justify-between gap-3">
         <p className="text-[15px] font-bold text-white leading-snug">{txn.customer_name}</p>
         <div className="text-right flex-shrink-0">
-          <p className="text-[15px] font-bold text-gold">{formatCurrency(txn.total)}</p>
-          {(hasBalance || txn.amount_paid > txn.total) && (
-            <p className="text-[10px] text-amber-400 mt-0.5">Paid {formatCurrency(txn.amount_paid)}</p>
-          )}
+          <p className="text-[15px] font-bold text-gold">{formatCurrency(txn.amount_paid)}</p>
+          {hasBalance && <p className="text-xs">Balance: {formatCurrency(txn.total-txn.amount_paid)}</p>}
         </div>
       </div>
 
@@ -99,20 +100,22 @@ function SalesContent() {
 
   const [sales, setSales]       = useState<Sale[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [game,setGame]=useState<'Say Something'|'Guess GH'>('Say Something')
+  const [failed,setFailed]=useState(false)
   const [loading, setLoading]   = useState(true)
   const [search, setSearch]     = useState('')
 
   useEffect(() => {
     async function load() {
       const [{ data: saleRows }, { data: prods }] = await Promise.all([
-        supabase.from('sales').select('*').order('sale_date', { ascending: false }),
+        readSales(),
         supabase.from('products').select('*').order('sku'),
       ])
       if (saleRows) setSales(saleRows)
       if (prods)    setProducts(prods)
       setLoading(false)
     }
-    load()
+    load().catch(()=>setFailed(true))
   }, [])
 
   const transactions = groupIntoTransactions(sales)
@@ -123,12 +126,13 @@ function SalesContent() {
   )
 
   // Metrics
-  const totalRevenue = filtered.reduce((sum, t) => sum + t.total, 0)
+  const totalRevenue = filtered.reduce((sum, t) => sum + Number(t.amount_paid), 0)
   const totalUnits   = filtered.reduce((sum, t) => t.items.reduce((s, i) => s + i.quantity, sum), 0)
   const lowStockCount = products.filter(p => p.stock > 0 && p.stock <= p.reorder_level).length
   const outStockCount = products.filter(p => p.stock <= 0).length
   const alertCount    = lowStockCount + outStockCount
 
+  if(failed)return <main className="p-6">Could not load sales. <button onClick={()=>location.reload()}>Retry</button></main>
   if (loading) {
     return (
       <AppLayout title="All sales" subtitle="Say Something and Guess GH">
@@ -153,7 +157,7 @@ function SalesContent() {
         <div className="metric-strip">
           <div className="metric-cell">
             <span className="metric-value text-gold">{formatCurrency(totalRevenue)}</span>
-            <span className="metric-label">Sale value</span>
+            <span className="metric-label">Revenue</span>
           </div>
           <div className="metric-cell">
             <span className="metric-value">{filtered.length}</span>
@@ -171,6 +175,7 @@ function SalesContent() {
           </div>
         </div>
 
+        <details className="card p-4"><summary className="cursor-pointer font-bold">Profit / loss by game</summary><label className="block my-3">Game<select className="input" value={game} onChange={e=>setGame(e.target.value as typeof game)}><option>Say Something</option><option>Guess GH</option></select></label>{(()=>{const ids=new Set(products.filter(p=>isGuessGH(p)===(game==='Guess GH')).map(p=>p.id)),rows=sales.filter(s=>ids.has(s.product_id)),month=new Date().toISOString().slice(0,7);return <GameExpenses key={game} game={game} all={rows.reduce((n,s)=>n+Number(s.amount_paid),0)} monthly={rows.reduce((n,s)=>n+(s.sale_date.startsWith(month)?Number(s.amount_paid):0),0)} />})()}</details>
         {/* Search */}
         <div className="relative">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-500 pointer-events-none" />
